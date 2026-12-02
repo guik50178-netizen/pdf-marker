@@ -761,6 +761,31 @@ function attachEvents(dc, num) {
   }, { passive: false });
 }
 
+// ── 描画モード中の2本指スクロール ─────────────────────
+// 1本指=描画 / 2本指=スクロール。2本目が触れた時点で描きかけの枠は破棄する
+let twoMid = null;
+function cancelStroke() {
+  if (drawing && apage !== null) {
+    const pd = pageData[apage];
+    if (pd && pd.dc) pd.dc.getContext('2d').clearRect(0, 0, pd.dc.width, pd.dc.height);
+  }
+  drawing = false; dstart = null;
+}
+function midOf(t) { return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 }; }
+document.addEventListener('touchstart', e => {
+  if (!drawMode || testOn || e.touches.length < 2) return;
+  cancelStroke(); twoMid = midOf(e.touches); e.preventDefault();
+}, { passive: false });
+document.addEventListener('touchmove', e => {
+  if (!drawMode || e.touches.length < 2) return;
+  e.preventDefault();
+  const m = midOf(e.touches);
+  if (twoMid) window.scrollBy(twoMid.x - m.x, twoMid.y - m.y);
+  twoMid = m;
+}, { passive: false });
+document.addEventListener('touchend', e => { if (e.touches.length < 2) twoMid = null; });
+document.addEventListener('touchcancel', () => { twoMid = null; });
+
 function mkc(cls, vp) { const c = document.createElement('canvas'); if (cls) c.className = cls; c.width = vp.width; c.height = vp.height; return c; }
 
 // 統一座標変換 — マウス・タッチ両対応、CSSズレ補正込み
