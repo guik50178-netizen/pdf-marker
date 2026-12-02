@@ -1775,7 +1775,9 @@ function uint8ToB64(bytes) {
   return btoa(bin);
 }
 function b64ToUint8(b64) { const bin = atob(b64), out = new Uint8Array(bin.length); for (let i=0;i<bin.length;i++) out[i]=bin.charCodeAt(i); return out; }
-function setStatus(t) { document.getElementById('statusTxt').textContent = t; }
+// 確認用: バージョンと画素密度を表示（画質の切り分け用。不要になれば削除可）
+const APP_VER = 'v28';
+function setStatus(t) { document.getElementById('statusTxt').textContent = t + ` | ${APP_VER} dpr=${window.devicePixelRatio} q=${renderQuality()}`; }
 function toast(msg) { const el=document.getElementById('toast'); el.textContent=msg; el.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.classList.remove('show'),3000); }
 function showBadge(msg='✓ 保存済') { const b=document.getElementById('badge'); b.textContent=msg; b.classList.add('show'); clearTimeout(bTimer); bTimer=setTimeout(()=>b.classList.remove('show'),2500); }
 </script>
