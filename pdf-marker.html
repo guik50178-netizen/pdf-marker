@@ -582,6 +582,9 @@ function fileToB64(file) {
   });
 }
 
+// 描画解像度の倍率（端末の画素密度に合わせる。メモリ対策で上限2倍）
+function renderQuality() { return Math.min(Math.max(window.devicePixelRatio || 1, 1), 2); }
+
 async function renderImagePage(dataUrl, num, container) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -592,11 +595,13 @@ async function renderImagePage(dataUrl, num, container) {
       const wrap = document.createElement('div');
       wrap.className = 'pgwrap';
       wrap.style.cssText = `width:${w}px;height:${h}px`;
-      const pc = document.createElement('canvas'); pc.width = w; pc.height = h;
+      const q = renderQuality();
+      const pc = document.createElement('canvas'); pc.width = Math.round(w * q); pc.height = Math.round(h * q);
+      pc.style.width = w + 'px'; pc.style.height = h + 'px';
       const hc = document.createElement('canvas'); hc.className = 'hlc'; hc.width = w; hc.height = h;
       const dc = document.createElement('canvas'); dc.className = 'dwc'; dc.width = w; dc.height = h;
       wrap.append(pc, hc, dc); container.appendChild(wrap);
-      pc.getContext('2d').drawImage(img, 0, 0, w, h);
+      pc.getContext('2d').drawImage(img, 0, 0, pc.width, pc.height);
       pageData[num] = { hc, dc, width: w, height: h, rendered: true };
       attachEvents(dc, num);
       resolve();
@@ -667,10 +672,15 @@ async function ensurePageRendered(num) {
   wrap.innerHTML = ''; // ローディング表示を消す
   wrap.style.background = '';
   wrap.style.display = 'inline-block'; // ローディング用flexを解除
-  const pc = mkc('', vp), hc = mkc('hlc', vp), dc = mkc('dwc', vp);
+  // 背景(PDF)だけ高解像度で描く。マーカー用canvasは従来のCSS px座標のまま（座標系を変えない）
+  const q = renderQuality();
+  const vpHi = page.getViewport({ scale: (pd.width / page.getViewport({ scale: 1 }).width) * q });
+  const pc = mkc('', vpHi), hc = mkc('hlc', vp), dc = mkc('dwc', vp);
+  pc.style.width = vp.width + 'px'; pc.style.height = vp.height + 'px';
   wrap.append(pc, hc, dc);
   existingNotes.forEach(n => wrap.appendChild(n)); // 付箋を戻す
-  await page.render({ canvasContext: pc.getContext('2d'), viewport: vp }).promise;
+  await page.render({ canvasContext: pc.getContext('2d'), viewport: vpHi }).promise;
+  try { page.cleanup(); } catch (e) {} // pdf.js内部の不要データを解放
   pd.hc = hc; pd.dc = dc; pd.rendered = true;
   attachEvents(dc, num);
   drawPage(num); // 既存マーカーを描き直す
@@ -710,6 +720,8 @@ function unrenderPage(num) {
 
   const wrap = pd.wrap;
   const existingNotes = Array.from(wrap.querySelectorAll('.sticky-note'));
+  // canvasを0サイズにしてメモリを確実に返す（iOS Safari対策）
+  wrap.querySelectorAll('canvas').forEach(c => { c.width = 0; c.height = 0; });
   wrap.innerHTML = '';
   wrap.style.background = '#f8f8f5';
   wrap.style.display = 'flex';
